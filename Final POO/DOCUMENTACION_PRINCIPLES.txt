@@ -1,0 +1,91 @@
+DOCUMENTACION DE PRINCIPIOS Y PATRONES (GRASP, SOLID, EXCEPCIONES, COLECCIONES)
+
+Resumen:
+Este documento explica cómo el proyecto implementa (o dónde falta implementar) los principios GRASP y SOLID, el uso de colecciones genéricas de Java, y el manejo de excepciones. Incluye referencias a los archivos relevantes del código.
+
+1) Estructura general y artefactos clave
+- Interfaces: IAnimeRepository, IListaRepository, IAnimeService, IListaService
+  Referencias: [src/com/animeorganizer/repository/IAnimeRepository.java](src/com/animeorganizer/repository/IAnimeRepository.java), [src/com/animeorganizer/service/IAnimeService.java](src/com/animeorganizer/service/IAnimeService.java), [src/com/animeorganizer/repository/IListaRepository.java](src/com/animeorganizer/repository/IListaRepository.java)
+- Clase abstracta de infraestructura: BaseRepository<T>
+  Referencia: [src/com/animeorganizer/repository/BaseRepository.java](src/com/animeorganizer/repository/BaseRepository.java)
+- Clases de dominio: Anime, ListaPersonalizada, enums (Estado, Genero)
+  Referencias: [src/com/animeorganizer/model/Anime.java](src/com/animeorganizer/model/Anime.java), [src/com/animeorganizer/model/ListaPersonalizada.java](src/com/animeorganizer/model/ListaPersonalizada.java)
+- Servicios: AnimeServiceImpl (implementa IAnimeService)
+  Referencia: [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java)
+- Repositorios: AnimeRepositoryImpl, ListaRepositoryImpl (extienden BaseRepository)
+  Referencias: [src/com/animeorganizer/repository/AnimeRepositoryImpl.java](src/com/animeorganizer/repository/AnimeRepositoryImpl.java), [src/com/animeorganizer/repository/ListaRepositoryImpl.java](src/com/animeorganizer/repository/ListaRepositoryImpl.java)
+- Entrada de la aplicación y ensamblado: Main (fabricación pura)
+  Referencia: [src/com/animeorganizer/Main.java](src/com/animeorganizer/Main.java)
+
+2) GRASP — mapeo y evidencia (mínimo requerido)
+- Controller: `AnimeServiceImpl` actúa como controlador entre la UI y el repositorio, centralizando la lógica de negocio (validaciones, búsquedas, filtros, ordenamientos). Referencia: [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java).
+
+- Information Expert: `Anime` y `ListaPersonalizada` son expertos en su propia información (propiedades, validaciones en constructor/setters). Referencia: [src/com/animeorganizer/model/Anime.java](src/com/animeorganizer/model/Anime.java), [src/com/animeorganizer/model/ListaPersonalizada.java](src/com/animeorganizer/model/ListaPersonalizada.java).
+
+- Creator: `AnimeRepositoryImpl` / `ListaRepositoryImpl` crean y mantienen las colecciones persistidas; además `Main` crea y compone repositorios, servicios y UI (responsabilidad de creación). Referencias: [src/com/animeorganizer/repository/AnimeRepositoryImpl.java](src/com/animeorganizer/repository/AnimeRepositoryImpl.java), [src/com/animeorganizer/Main.java](src/com/animeorganizer/Main.java).
+
+  Nota: La UI de gestión de listas (`ListaManagerDialog`) permite ahora seleccionar un animé del catálogo (mediante `IAnimeService.getCatalogo()`) para agregarlo a una lista, y quitar un animé seleccionado desde la propia lista. Esto mantiene la regla de que la UI no accede directamente a archivos ni estructuras internas: todo pasa por `IListaService`/`IAnimeService`.
+  Referencia UI: [src/com/animeorganizer/ui/ListaManagerDialog.java](src/com/animeorganizer/ui/ListaManagerDialog.java)
+
+- Low Coupling: La capa de servicio depende de abstracciones (`IAnimeRepository`) en lugar de implementaciones concretas; la UI depende de `IAnimeService`. Esto reduce acoplamiento entre capas. Referencias: [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java), [src/com/animeorganizer/Main.java](src/com/animeorganizer/Main.java).
+
+- High Cohesion: Las clases tienen responsabilidades focalizadas: `BaseRepository` maneja I/O de lista, `AnimeServiceImpl` maneja lógica de negocio, `Anime` mantiene datos y reglas de validación.
+
+- Polymorphism: Uso de interfaces (`IAnimeRepository`, `IAnimeService`) y herencia genérica (`BaseRepository<T>`) permiten múltiples implementaciones que pueden intercambiarse sin cambiar consumidores.
+
+- Pure Fabrication: `Main` (ensamblador) y `BaseRepository` (infraestructura) son artefactos de soporte que no pertenecen al dominio pero organizan responsabilidades fuera del dominio. Referencia: [src/com/animeorganizer/Main.java](src/com/animeorganizer/Main.java), [src/com/animeorganizer/repository/BaseRepository.java](src/com/animeorganizer/repository/BaseRepository.java).
+
+- Indirection: `AnimeServiceImpl` actúa como intermediario entre UI y repositorio, desacoplando la UI de detalles de persistencia. Referencia: [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java).
+
+- Protected Variations: Se protegen las variaciones mediante interfaces; por ejemplo, cambiar la implementación de persistencia (serialización, DB, archivo JSON) es posible creando otra clase que implemente `IAnimeRepository`. Referencia: [src/com/animeorganizer/repository/IAnimeRepository.java](src/com/animeorganizer/repository/IAnimeRepository.java).
+
+3) SOLID — mapeo y evidencia (mínimo requerido)
+- SRP (Single Responsibility Principle): Las clases siguen SRP razonablemente: `Anime` (datos y validaciones), `AnimeServiceImpl` (lógica de negocio), `AnimeRepositoryImpl` (persistencia). Referencias: [src/com/animeorganizer/model/Anime.java](src/com/animeorganizer/model/Anime.java), [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java), [src/com/animeorganizer/repository/AnimeRepositoryImpl.java](src/com/animeorganizer/repository/AnimeRepositoryImpl.java).
+
+- OCP (Open/Closed Principle): `AnimeServiceImpl#ordenar(Comparator<Anime>)` acepta cualquier `Comparator` sin modificar la clase para soportar nuevos criterios de ordenamiento. Además, los repositorios son intercambiables mediante la interfaz `IAnimeRepository`. Referencia: [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java), [src/com/animeorganizer/repository/IAnimeRepository.java](src/com/animeorganizer/repository/IAnimeRepository.java).
+
+- LSP (Liskov Substitution Principle): Se utiliza herencia apropiada en `BaseRepository<T>` y sus subclases `AnimeRepositoryImpl`/`ListaRepositoryImpl`. `BaseRepository` define contrato de carga/escritura y las subclases respetan ese comportamiento, por lo que pueden ser usadas de forma intercambiable donde se espere la funcionalidad de repositorio. Referencia: [src/com/animeorganizer/repository/BaseRepository.java](src/com/animeorganizer/repository/BaseRepository.java).
+  Nota: El proyecto no define actualmente jerarquías de tipos de dominio (por ejemplo `AnimeSerie` vs `AnimePelicula`), por lo que no hay una prueba directa de LSP en el dominio; la aplicación sí respeta LSP en la capa de repositorios.
+
+- ISP (Interface Segregation Principle): Las interfaces `IAnimeRepository` y `IAnimeService` definen contratos concretos y acotados para sus consumidores; no se obligan métodos no usados. Referencias: [src/com/animeorganizer/repository/IAnimeRepository.java](src/com/animeorganizer/repository/IAnimeRepository.java), [src/com/animeorganizer/service/IAnimeService.java](src/com/animeorganizer/service/IAnimeService.java).
+
+- DIP (Dependency Inversion Principle): Las capas altas (UI, servicios) dependen de abstracciones (interfaces). En `Main` se crea una implementación concreta y se inyecta en el servicio — inversión de dependencias: Referencia: [src/com/animeorganizer/Main.java](src/com/animeorganizer/Main.java).
+
+4) Uso de colecciones genéricas de Java
+- `List<T>`: usado ampliamente en servicios y repositorios (`List<Anime>`, `List<ListaPersonalizada>`). Ejemplos: [src/com/animeorganizer/service/IAnimeService.java](src/com/animeorganizer/service/IAnimeService.java), [src/com/animeorganizer/repository/AnimeRepositoryImpl.java](src/com/animeorganizer/repository/AnimeRepositoryImpl.java).
+- `Set<Genero>`: uso en `Anime` para géneros; se protege la encapsulación devolviendo copias en getters. Referencia: [src/com/animeorganizer/model/Anime.java](src/com/animeorganizer/model/Anime.java).
+- `Map<Estado, Long>`: usado para agrupar y contar por estado en el servicio. Referencia: [src/com/animeorganizer/service/AnimeServiceImpl.java](src/com/animeorganizer/service/AnimeServiceImpl.java).
+- Genéricos: `BaseRepository<T extends Serializable>` demuestra uso correcto de genéricos para compartir lógica de persistencia. Referencia: [src/com/animeorganizer/repository/BaseRepository.java](src/com/animeorganizer/repository/BaseRepository.java).
+
+5) Manejo de excepciones (validaciones de dominio, entrada, archivo)
+- Excepciones de dominio/validación: `ValidacionException` (RuntimeException) y `AnimeYaExistenteException` (hereda ValidacionException) para errores de negocio. Referencias: [src/com/animeorganizer/exception/ValidacionException.java](src/com/animeorganizer/exception/ValidacionException.java), [src/com/animeorganizer/exception/AnimeYaExistenteException.java](src/com/animeorganizer/exception/AnimeYaExistenteException.java).
+- Excepciones de persistencia: `PersistenciaException` es checked y se usa cuando la escritura falla en `BaseRepository.escribirEnArchivo()`. Referencias: [src/com/animeorganizer/exception/PersistenciaException.java](src/com/animeorganizer/exception/PersistenciaException.java), [src/com/animeorganizer/repository/BaseRepository.java](src/com/animeorganizer/repository/BaseRepository.java).
+- Validaciones en dominio: `Anime` y `ListaPersonalizada` validan entradas en constructores y setters lanzando `IllegalArgumentException`. Esto evita estados inválidos en objetos de dominio. Referencias: [src/com/animeorganizer/model/Anime.java](src/com/animeorganizer/model/Anime.java), [src/com/animeorganizer/model/ListaPersonalizada.java](src/com/animeorganizer/model/ListaPersonalizada.java).
+- Manejo en arranque: `Main` captura `PersistenciaException` al cargar/guardar catálogo inicial y muestra un `JOptionPane` en caso de error crítico, evitando cierre abrupto. Referencia: [src/com/animeorganizer/Main.java](src/com/animeorganizer/Main.java).
+- Robustez en I/O: `BaseRepository.cargarDesdeArchivo()` captura excepciones de I/O y devuelve una lista vacía, imprimiendo una advertencia en lugar de fallar la aplicación; la escritura lanza `PersistenciaException` para que el servicio/consumidor decida cómo manejarlo.
+
+6) Cumplimiento de requisitos adicionales
+- "Se debe usar al menos una interfaz": Sí — `IAnimeRepository`, `IAnimeService`, `IListaRepository`.
+- "Se debe usar al menos una clase abstracta": Sí — `BaseRepository<T>`.
+
+7) Observaciones y recomendaciones (mejoras propuestas)
+- LSP en dominio: Si se añaden subtipos de `Anime` (por ejemplo `AnimeSerie` y `AnimePelicula`), asegúrese de que las subclases puedan sustituir a `Anime` sin romper contratos (evitar restringir comportamiento, lanzar nuevas excepciones no documentadas, o cambiar invariantes existentes).
+- Strategy para filtros/ordenamientos: ya existe soporte para `Comparator` (OCP). Para filtros complejos podría añadirse un patrón Strategy formal o Specification para componer criterios reutilizables.
+- Manejo de concurrencia: Si la aplicación se hace multihilo (varias ventanas/threads modificando repositorios), proteger acceso a `items` en `BaseRepository` con sincronización o usar colecciones concurrentes.
+- Registro/logging: Reemplazar `System.err.println` y `e.printStackTrace()` por un logger configurado (SLF4J/Logback o java.util.logging) para mejor trazabilidad y evitar impresiones en consola en producción.
+- Validaciones y tipos de excepción: Considere usar `ValidacionException` (unchecked) coherentemente en lugar de `IllegalArgumentException` dentro del dominio, si desea una semántica uniforme de errores de negocio.
+
+8) Conclusión rápida
+El proyecto ya incorpora la mayoría de los elementos solicitados:
+- GRASP: Controller, Information Expert, Creator, Low Coupling, High Cohesion, Polymorphism, Pure Fabrication, Indirection, Protected Variations.
+- SOLID: SRP, OCP, LSP (en infraestructura), ISP, DIP.
+- Uso correcto de colecciones genéricas (`List`, `Set`, `Map`) y genéricos (`BaseRepository<T>`).
+- Manejo de excepciones de dominio y persistencia, evitando cierres abruptos en puntos críticos (arranque, carga de archivos).
+
+9) Diagramas UML
+Se han generado los diagramas de clases y de secuencia correspondientes al estado actual del proyecto.
+Estos se encuentran disponibles en el archivo [DIAGRAMS.md](DIAGRAMS.md) en la raíz del proyecto.
+Los diagramas demuestran visualmente la separación de capas, la inversión de dependencias y el flujo de control para casos de uso clave, tal como se describe en este documento.
+
+Si querés, puedo:
+
